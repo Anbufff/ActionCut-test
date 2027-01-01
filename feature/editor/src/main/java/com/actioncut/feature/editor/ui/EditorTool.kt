@@ -17,6 +17,7 @@ enum class EditorTool(val label: String, val opensPanel: Boolean) {
     MUSIC("Music", true),
     VOICEOVER("Voiceover", true),
     PIP("PiP", false),
+    ARROW("Arrow", false),
     CRIC("CRIC", false),
     CRIC_CDN("CRIC CDN", false),
     CARD_ADD("Card Add", false),
