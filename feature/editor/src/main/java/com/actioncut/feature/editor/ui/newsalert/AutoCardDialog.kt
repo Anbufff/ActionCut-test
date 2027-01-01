@@ -128,6 +128,8 @@ fun AutoCardDialog(
         AutoCardRenderer.parseKeyPoints(rawText, knownPlayerNames)
     }
 
+    var previewIndex by remember { mutableIntStateOf(-1) }
+
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomSpace = maxOf(navInset, 64.dp)
 
@@ -440,9 +442,51 @@ fun AutoCardDialog(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+
+                                SelectableChip(
+                                    label = "👁 Preview",
+                                    selected = false,
+                                    onClick = { previewIndex = idx },
+                                )
                             }
                         }
                     }
+                }
+
+                if (previewIndex in parsedEntries.indices) {
+                    val idx = previewIndex
+                    val base = parsedEntries[idx]
+                    val entry = base.copy(layoutIdx = customLayoutMap[idx] ?: base.layoutIdx)
+                    val photoUri = customPhotoMap[idx]
+                        ?: remember(base.playerName) { resolvePhotoUri(base.playerName) }
+
+                    AutoCardPreviewDialog(
+                        entry = entry,
+                        photoUri = photoUri,
+                        position = idx,
+                        total = parsedEntries.size,
+                        backgroundKey = "$useCustomBg-$customBgVersion",
+                        onShow = { previewIndex = it },
+                        onDismiss = { previewIndex = -1 },
+                        onPickPhoto = {
+                            pickingForIndex = idx
+                            photoPicker.launch(arrayOf("image/*"))
+                        },
+                        onNextDesign = {
+                            customLayoutMap[idx] = (entry.layoutIdx + 1) % AutoCardRenderer.LAYOUT_COUNT
+                        },
+                        onApplyPhotoToAll = {
+                            if (photoUri != null) {
+                                parsedEntries.indices.forEach { customPhotoMap[it] = photoUri }
+                                Toast.makeText(context, "Photo applied to all cards", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onApplyDesignToAll = {
+                            parsedEntries.indices.forEach { customLayoutMap[it] = entry.layoutIdx }
+                            Toast.makeText(context, "Design applied to all cards", Toast.LENGTH_SHORT).show()
+                        },
+                        onResetPhotos = { customPhotoMap.clear() },
+                    )
                 }
 
                 val buildFinalEntries: () -> List<AutoCardEntry> = {

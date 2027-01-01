@@ -384,13 +384,14 @@ object AutoCardRenderer {
             ?: allMatches.first()
     }
 
-    fun renderCardToFile(
+    /** Draws the card in memory. Used by both the preview and the saved file. */
+    fun renderCardBitmap(
         context: Context,
         entry: AutoCardEntry,
         resolvedCutoutUri: String?,
         layoutIdxOverride: Int? = null,
         customBgPathOverride: String? = null,
-    ): String {
+    ): Bitmap {
         val layoutIdx = ((layoutIdxOverride ?: entry.layoutIdx) % LAYOUT_COUNT + LAYOUT_COUNT) % LAYOUT_COUNT
         val cutoutBmp = decodeBitmap(resolvedCutoutUri)
         val customBgPath = customBgPathOverride
@@ -414,6 +415,20 @@ object AutoCardRenderer {
 
         cutoutBmp?.recycle()
         customBgBmp?.recycle()
+        return out
+    }
+
+    fun renderCardToFile(
+        context: Context,
+        entry: AutoCardEntry,
+        resolvedCutoutUri: String?,
+        layoutIdxOverride: Int? = null,
+        customBgPathOverride: String? = null,
+    ): String {
+        val layoutIdx = ((layoutIdxOverride ?: entry.layoutIdx) % LAYOUT_COUNT + LAYOUT_COUNT) % LAYOUT_COUNT
+        val customBgPath = customBgPathOverride
+            ?: if (isCustomBackgroundEnabled(context)) getCustomBackgroundFile(context)?.absolutePath else null
+        val out = renderCardBitmap(context, entry, resolvedCutoutUri, layoutIdx, customBgPath ?: "")
 
         val dir = File(context.filesDir, "auto_cards").apply { mkdirs() }
         val baseName = "auto_card_${System.currentTimeMillis()}_${fileCounter.incrementAndGet()}"
