@@ -18,11 +18,19 @@ enum class ClipType {
  * Entrance animation options for selected PiP / overlay clips.
  */
 @Serializable
-enum class PipAnimation(val label: String) {
+enum class PipAnimation(val label: String, val dirX: Float = 0f, val dirY: Float = 0f) {
     SLIDE_LEFT("Slide In from Left"),
     ZOOM_IN("Zoom In"),
     SLIDE_UP("Slide Up"),
     NONE("None"),
+
+    /** Arrow highlight: bounces along the direction it points. */
+    BOUNCE_DOWN("Arrow Down", dirY = 1f),
+    BOUNCE_LEFT("Arrow Left", dirX = -1f),
+    BOUNCE_UP("Arrow Up", dirY = -1f),
+    BOUNCE_RIGHT("Arrow Right", dirX = 1f);
+
+    val isBounce: Boolean get() = dirX != 0f || dirY != 0f
 }
 
 /**
@@ -30,6 +38,13 @@ enum class PipAnimation(val label: String) {
  */
 object PipAnimations {
     const val DURATION_MS = 500L
+
+    /** How far the arrow pulls back, as a fraction of its size. */
+    const val BOUNCE_AMOUNT = 0.2f
+
+    /** 0 = touching the target, 1 = fully pulled back. */
+    fun bounce(timeInClipMs: Long): Float =
+        kotlin.math.abs(kotlin.math.sin(timeInClipMs.coerceAtLeast(0L) * Math.PI / 500.0)).toFloat()
 
     fun easeOut(timeInClipMs: Long): Float {
         if (timeInClipMs <= 0L) return 0f
