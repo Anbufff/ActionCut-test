@@ -1,5 +1,7 @@
 package com.actioncut.feature.editor.ui.newsalert
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -129,6 +131,9 @@ fun AutoCardDialog(
     }
 
     val customAdjustMap = remember { mutableStateMapOf<Int, PhotoAdjust>() }
+    val scope = rememberCoroutineScope()
+    var photoVersion by remember { mutableIntStateOf(0) }
+    var fetchingPhotos by remember { mutableStateOf(false) }
     var previewIndex by remember { mutableIntStateOf(-1) }
 
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -344,6 +349,42 @@ fun AutoCardDialog(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    val missingNames = remember(parsedEntries, photoVersion, customPhotoMap.toMap()) {
+                        parsedEntries.filterIndexed { i, e ->
+                            e.playerName != "CRICKET FLASH" &&
+                                customPhotoMap[i] == null &&
+                                resolvePhotoUri(e.playerName) == null
+                        }.map { it.playerName }.distinct()
+                    }
+                    if (missingNames.isNotEmpty()) {
+                        SelectableChip(
+                            label = if (fetchingPhotos) {
+                                "⏳ Photos எடுக்கப்படுகிறது…"
+                            } else {
+                                "⬇ Cricbuzz Photos (${missingNames.size})"
+                            },
+                            selected = true,
+                            onClick = {
+                                if (!fetchingPhotos) {
+                                    fetchingPhotos = true
+                                    scope.launch {
+                                        val message = runCatching {
+                                            CricbuzzPhotoFetcher.fetch(context, missingNames)
+                                        }.fold(
+                                            onSuccess = { left ->
+                                                if (left.isEmpty()) "Photos கிடைத்தன" else "கிடைக்கவில்லை: ${left.joinToString()}"
+                                            },
+                                            onFailure = { "Download ஆகவில்லை: ${it.message}" },
+                                        )
+                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                        photoVersion++
+                                        fetchingPhotos = false
+                                    }
+                                }
+                            },
+                        )
+                    }
+
                     LazyColumn(
                         modifier = Modifier
                             .weight(1f)
@@ -352,7 +393,7 @@ fun AutoCardDialog(
                     ) {
                         itemsIndexed(parsedEntries, key = { idx, item -> "${idx}_${item.playerName}" }) { idx, entry ->
                             val pickedUri = customPhotoMap[idx]
-                            val autoUri = remember(entry.playerName) { resolvePhotoUri(entry.playerName) }
+                            val autoUri = remember(entry.playerName, photoVersion) { resolvePhotoUri(entry.playerName) }
                             val hasPhoto = !pickedUri.isNullOrBlank() || !autoUri.isNullOrBlank()
                             val layoutIdx = customLayoutMap[idx] ?: entry.layoutIdx
 
@@ -474,7 +515,7 @@ fun AutoCardDialog(
                         photoAdjust = customAdjustMap[idx] ?: base.photoAdjust,
                     )
                     val photoUri = customPhotoMap[idx]
-                        ?: remember(base.playerName) { resolvePhotoUri(base.playerName) }
+                        ?: remember(base.playerName, photoVersion) { resolvePhotoUri(base.playerName) }
 
                     AutoCardPreviewDialog(
                         entry = entry,
