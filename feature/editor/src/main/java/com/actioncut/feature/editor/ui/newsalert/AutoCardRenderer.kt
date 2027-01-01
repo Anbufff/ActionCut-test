@@ -20,12 +20,16 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
 
+/** Manual photo placement, in 1920x1080 card pixels. */
+data class PhotoAdjust(val dx: Float = 0f, val dy: Float = 0f, val scale: Float = 1f)
+
 data class AutoCardEntry(
     val index: Int,
     val playerName: String,
     val text: String,
     val customPhotoUri: String? = null,
-    val layoutIdx: Int = index % AutoCardRenderer.LAYOUT_COUNT,
+    val layoutIdx: Int = index % AutoCardRenderer.CLASSIC_LAYOUT_COUNT,
+    val photoAdjust: PhotoAdjust = PhotoAdjust(),
 )
 
 /**
@@ -34,7 +38,9 @@ data class AutoCardEntry(
  */
 object AutoCardRenderer {
 
-    const val LAYOUT_COUNT = 6
+    /** Layouts handed out automatically to new cards (unchanged behaviour). */
+    const val CLASSIC_LAYOUT_COUNT = 6
+    const val LAYOUT_COUNT = 10
     private const val CANVAS_W = 1920f
     private const val CANVAS_H = 1080f
     private const val PREFS = "actioncut_auto_card_prefs"
@@ -50,6 +56,10 @@ object AutoCardRenderer {
         "Night Broadcast",
         "Bento Stat",
         "Magazine Hero",
+        "TV Breaking News",
+        "TV Sports",
+        "TV Clean News",
+        "TV Lower Third",
     )
 
     fun layoutName(idx: Int): String = LAYOUT_NAMES[((idx % LAYOUT_COUNT) + LAYOUT_COUNT) % LAYOUT_COUNT]
@@ -326,7 +336,7 @@ object AutoCardRenderer {
                     index = idx,
                     playerName = playerName,
                     text = body,
-                    layoutIdx = idx % LAYOUT_COUNT,
+                    layoutIdx = idx % CLASSIC_LAYOUT_COUNT,
                 ),
             )
         }
@@ -410,7 +420,11 @@ object AutoCardRenderer {
             2 -> drawLayoutCenterSpotlight(canvas, entry, cutoutBmp, customBgBmp, palette, heroStat)
             3 -> drawLayoutNightBroadcast(canvas, entry, cutoutBmp, customBgBmp, palette, heroStat)
             4 -> drawLayoutBentoStat(canvas, entry, cutoutBmp, customBgBmp, palette, heroStat)
-            else -> drawLayoutMagazineHero(canvas, entry, cutoutBmp, customBgBmp, palette, heroStat)
+            5 -> drawLayoutMagazineHero(canvas, entry, cutoutBmp, customBgBmp, palette, heroStat)
+            6 -> drawLayoutBreakingNews(canvas, entry, cutoutBmp, customBgBmp, palette)
+            7 -> drawLayoutSportsBroadcast(canvas, entry, cutoutBmp, customBgBmp, palette)
+            8 -> drawLayoutCleanNews(canvas, entry, cutoutBmp, customBgBmp, palette)
+            else -> drawLayoutLowerThird(canvas, entry, cutoutBmp, customBgBmp, palette)
         }
 
         cutoutBmp?.recycle()
@@ -446,6 +460,9 @@ object AutoCardRenderer {
                 .put("text", entry.text)
                 .put("cutoutUri", resolvedCutoutUri ?: "")
                 .put("layoutIdx", layoutIdx)
+                .put("photoDx", entry.photoAdjust.dx.toDouble())
+                .put("photoDy", entry.photoAdjust.dy.toDouble())
+                .put("photoScale", entry.photoAdjust.scale.toDouble())
                 .put("customBgPath", customBgPath ?: "")
             metaFile.writeText(obj.toString())
         }
@@ -466,6 +483,11 @@ object AutoCardRenderer {
             playerName = obj.optString("playerName", "CRICKET FLASH"),
             text = obj.optString("text", ""),
             layoutIdx = nextLayout,
+            photoAdjust = PhotoAdjust(
+                dx = obj.optDouble("photoDx", 0.0).toFloat(),
+                dy = obj.optDouble("photoDy", 0.0).toFloat(),
+                scale = obj.optDouble("photoScale", 1.0).toFloat(),
+            ),
         )
         val cutoutUri = obj.optString("cutoutUri", "").takeIf { it.isNotBlank() }
         val savedBgPath = obj.optString("customBgPath", "").takeIf { it.isNotBlank() && File(it).exists() }
@@ -583,7 +605,7 @@ object AutoCardRenderer {
         c.drawLine(1246f, 0f, 1026f, CANVAS_H, p)
         p.style = Paint.Style.FILL
 
-        drawCutoutInZone(c, cutout, entry.playerName, RectF(1070f, 85f, 1860f, 1020f), pal, alignBottom = true)
+        drawCutoutInZone(c, cutout, entry, RectF(1070f, 85f, 1860f, 1020f), pal, alignBottom = true)
 
         drawNumPill(c, entry.index + 1, "PLAYER KEY POINT", 110f, 115f, pal.accent, pal.highlight)
         if (stat != null) {
@@ -617,7 +639,7 @@ object AutoCardRenderer {
         drawStudioBackdrop(c, pal, spotlightCx = 460f, spotlightCy = 480f, customBg = customBg)
 
         drawOrbitalRings(c, 470f, 480f, 340f, pal)
-        drawCutoutInZone(c, cutout, entry.playerName, RectF(85f, 80f, 845f, 1030f), pal, alignBottom = true)
+        drawCutoutInZone(c, cutout, entry, RectF(85f, 80f, 845f, 1030f), pal, alignBottom = true)
 
         val cardRect = RectF(875f, 175f, 1805f, 955f)
         drawGlassCard(c, cardRect, 30f, pal.accent, darkFill = 0xD80A0D18.toInt())
@@ -667,7 +689,7 @@ object AutoCardRenderer {
         drawStudioBackdrop(c, pal, spotlightCx = 960f, spotlightCy = 350f, customBg = customBg)
         drawOrbitalRings(c, 960f, 360f, 290f, pal)
 
-        drawCutoutInZone(c, cutout, entry.playerName, RectF(610f, 60f, 1310f, 675f), pal, alignBottom = true)
+        drawCutoutInZone(c, cutout, entry, RectF(610f, 60f, 1310f, 675f), pal, alignBottom = true)
 
         val topCard = RectF(110f, 105f, 610f, 295f)
         drawGlassCard(c, topCard, 22f, pal.accent, darkFill = 0xCC070B16.toInt())
@@ -711,7 +733,7 @@ object AutoCardRenderer {
     ) {
         drawStudioBackdrop(c, pal, spotlightCx = 1430f, spotlightCy = 440f, customBg = customBg)
         drawOrbitalRings(c, 1430f, 440f, 310f, pal)
-        drawCutoutInZone(c, cutout, entry.playerName, RectF(1085f, 80f, 1845f, 990f), pal, alignBottom = true)
+        drawCutoutInZone(c, cutout, entry, RectF(1085f, 80f, 1845f, 990f), pal, alignBottom = true)
 
         val hdrRect = RectF(105f, 120f, 1055f, 290f)
         val hdrPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -759,7 +781,7 @@ object AutoCardRenderer {
         stat: Pair<String, String>?,
     ) {
         drawStudioBackdrop(c, pal, spotlightCx = 1460f, spotlightCy = 460f, customBg = customBg)
-        drawCutoutInZone(c, cutout, entry.playerName, RectF(1120f, 80f, 1850f, 1020f), pal, alignBottom = true)
+        drawCutoutInZone(c, cutout, entry, RectF(1120f, 80f, 1850f, 1020f), pal, alignBottom = true)
 
         val tileTop = RectF(110f, 110f, 1090f, 305f)
         drawGlassCard(c, tileTop, 26f, pal.accent, darkFill = 0xDD0B1020.toInt())
@@ -806,7 +828,7 @@ object AutoCardRenderer {
         c.drawText(wmNum, 80f, 470f, wmPaint)
 
         drawOrbitalRings(c, 1440f, 460f, 330f, pal)
-        drawCutoutInZone(c, cutout, entry.playerName, RectF(1070f, 75f, 1850f, 1020f), pal, alignBottom = true)
+        drawCutoutInZone(c, cutout, entry, RectF(1070f, 75f, 1850f, 1020f), pal, alignBottom = true)
 
         val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, 140f, 0f, 930f, intArrayOf(pal.highlight, pal.accent), null, Shader.TileMode.CLAMP)
@@ -829,6 +851,158 @@ object AutoCardRenderer {
             highlightColor = pal.highlight,
             maxSp = 44f,
         )
+    }
+
+    // -------------------------------------------------------------------------
+    // TV CHANNEL LAYOUTS (6..9)
+    // -------------------------------------------------------------------------
+    private const val TICKER_TOP = 990f
+    private const val TICKER_TEXT = "கிரிக்கெட் செய்திகள்  •  போட்டியின் முக்கிய தருணங்கள்"
+    private val TV_RED = 0xFFD70F1E.toInt()
+    private val TV_NAVY = 0xFF0F1432.toInt()
+    private val TV_YELLOW = 0xFFFFC400.toInt()
+    private val TV_CYAN = 0xFF00DCFF.toInt()
+
+    private fun tvFill(c: Canvas, l: Float, t: Float, r: Float, b: Float, color: Int) {
+        c.drawRect(l, t, r, b, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+    }
+
+    /** Gradient backdrop; the user's custom background replaces it when one is set. */
+    private fun tvBackdrop(c: Canvas, pal: JerseyPalette, customBg: Bitmap?, top: Int, bottom: Int) {
+        if (customBg != null) {
+            drawStudioBackdrop(c, pal, spotlightCx = 960f, spotlightCy = 460f, customBg = customBg)
+            return
+        }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, CANVAS_H, top, bottom, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, CANVAS_W, CANVAS_H, p)
+    }
+
+    private fun tvText(c: Canvas, text: String, x: Float, centerY: Float, maxW: Float, size: Float, color: Int, center: Boolean = false) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            this.color = color
+            textSize = size
+            textAlign = if (center) Paint.Align.CENTER else Paint.Align.LEFT
+        }
+        while (p.measureText(text) > maxW && p.textSize > 18f) p.textSize -= 2f
+        c.drawText(text, x, centerY - (p.ascent() + p.descent()) / 2f, p)
+    }
+
+    private fun tvSlant(c: Canvas, l: Float, t: Float, r: Float, b: Float, skew: Float, color: Int) {
+        val path = Path().apply {
+            moveTo(l, t)
+            lineTo(r, t)
+            lineTo(r - skew, b)
+            lineTo(l, b)
+            close()
+        }
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+    }
+
+    private fun tvLive(c: Canvas, x: Float, y: Float, color: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        c.drawRoundRect(RectF(x, y, x + 170f, y + 62f), 8f, 8f, p)
+        p.color = AndroidColor.WHITE
+        c.drawCircle(x + 32f, y + 31f, 10f, p)
+        tvText(c, "LIVE", x + 58f, y + 31f, 100f, 34f, AndroidColor.WHITE)
+    }
+
+    private fun tvTicker(c: Canvas, tag: String, tagColor: Int, barColor: Int, textColor: Int) {
+        tvFill(c, 0f, TICKER_TOP, CANVAS_W, CANVAS_H, barColor)
+        tvFill(c, 0f, TICKER_TOP, 360f, CANVAS_H, tagColor)
+        tvText(c, tag, 180f, 1035f, 320f, 40f, AndroidColor.WHITE, center = true)
+        tvText(c, TICKER_TEXT, 400f, 1035f, 1480f, 38f, textColor)
+    }
+
+    /** Only numbers actually written in the card text; nothing is calculated. */
+    private fun tvStats(text: String): List<Pair<String, String>> =
+        listOf("runs?" to "RUNS", "balls?" to "BALLS", "wickets?|wkts?" to "WICKETS", "sixes|six" to "SIXES", "fours?" to "FOURS")
+            .mapNotNull { (word, label) ->
+                Regex("\\b(\\d+\\*?)\\s*(?:$word)\\b", RegexOption.IGNORE_CASE)
+                    .find(text)?.let { it.groupValues[1] to label }
+            }
+
+    private fun drawLayoutBreakingNews(c: Canvas, entry: AutoCardEntry, cutout: Bitmap?, customBg: Bitmap?, pal: JerseyPalette) {
+        tvBackdrop(c, pal, customBg, 0xFF0A102D.toInt(), 0xFF5A0814.toInt())
+        drawCutoutInZone(c, cutout, entry, RectF(1180f, 150f, 1880f, TICKER_TOP), pal, alignBottom = true)
+        tvSlant(c, 60f, 80f, 780f, 200f, 50f, TV_RED)
+        tvText(c, "BREAKING NEWS", 100f, 140f, 620f, 64f, AndroidColor.WHITE)
+        tvFill(c, 60f, 230f, 1140f, 370f, AndroidColor.WHITE)
+        tvText(c, entry.playerName.uppercase(), 100f, 300f, 1000f, 84f, TV_NAVY)
+        tvFill(c, 60f, 400f, 1140f, 930f, 0xB3000000.toInt())
+        tvFill(c, 60f, 400f, 76f, 930f, TV_YELLOW)
+        drawFittedBodyText(c, entry.text, RectF(110f, 430f, 1100f, 900f), AndroidColor.WHITE, AndroidColor.WHITE, 54f)
+        tvLive(c, 1700f, 50f, TV_RED)
+        tvTicker(c, "FLASH", TV_RED, 0xFFF5F5F5.toInt(), 0xFF141414.toInt())
+    }
+
+    private fun drawLayoutSportsBroadcast(c: Canvas, entry: AutoCardEntry, cutout: Bitmap?, customBg: Bitmap?, pal: JerseyPalette) {
+        tvBackdrop(c, pal, customBg, 0xFF001950.toInt(), 0xFF00061E.toInt())
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 6f
+            color = withAlpha(TV_CYAN, 60)
+        }
+        listOf(700f, 520f, 340f).forEach { c.drawCircle(430f, 540f, it, ring) }
+        drawCutoutInZone(c, cutout, entry, RectF(60f, 110f, 760f, TICKER_TOP), pal, alignBottom = true)
+        tvSlant(c, 830f, 120f, 1860f, 260f, 60f, TV_YELLOW)
+        tvText(c, entry.playerName.uppercase(), 870f, 190f, 900f, 82f, TV_NAVY)
+
+        val stats = tvStats(entry.text).take(3)
+        stats.forEachIndexed { i, (value, label) ->
+            val x = 840f + i * 345f
+            val tile = RectF(x, 310f, x + 310f, 540f)
+            drawGlassCard(c, tile, 20f, TV_CYAN, darkFill = 0xB30A1E50.toInt())
+            tvText(c, value, tile.centerX(), 395f, 280f, 100f, AndroidColor.WHITE, center = true)
+            tvText(c, label, tile.centerX(), 490f, 280f, 34f, TV_CYAN, center = true)
+        }
+        val textTop = if (stats.isEmpty()) 320f else 580f
+        drawFittedBodyText(c, entry.text, RectF(840f, textTop, 1860f, 950f), AndroidColor.WHITE, AndroidColor.WHITE, 54f)
+        tvTicker(c, "SPORTS", 0xFF0078E6.toInt(), 0xFF000C32.toInt(), AndroidColor.WHITE)
+    }
+
+    private fun drawLayoutCleanNews(c: Canvas, entry: AutoCardEntry, cutout: Bitmap?, customBg: Bitmap?, pal: JerseyPalette) {
+        tvBackdrop(c, pal, customBg, 0xFFF5F6FA.toInt(), 0xFFD4DAE6.toInt())
+        // Keeps dark text readable when a custom photo background is used.
+        if (customBg != null) tvFill(c, 800f, 170f, 1890f, 950f, 0xE6F5F6FA.toInt())
+        tvFill(c, 0f, 0f, CANVAS_W, 130f, 0xFFBE0A19.toInt())
+        tvText(c, "விளையாட்டுச் செய்தி", 70f, 65f, 1200f, 60f, AndroidColor.WHITE)
+        tvLive(c, 1690f, 34f, 0xFF14141E.toInt())
+        drawGlassCard(c, RectF(70f, 180f, 760f, 950f), 24f, TV_NAVY, darkFill = 0xFF283450.toInt())
+        drawCutoutInZone(c, cutout, entry, RectF(90f, 210f, 740f, 948f), pal, alignBottom = true)
+        tvText(c, entry.playerName.uppercase(), 830f, 265f, 1030f, 90f, TV_NAVY)
+        tvFill(c, 830f, 345f, 1130f, 357f, TV_RED)
+        drawFittedBodyText(c, entry.text, RectF(830f, 390f, 1860f, 780f), TV_NAVY, TV_NAVY, 56f)
+        val stats = tvStats(entry.text).take(2)
+        if (stats.isNotEmpty()) {
+            tvFill(c, 830f, 810f, 1500f, 920f, TV_NAVY)
+            tvText(c, stats.joinToString("  |  ") { "${it.first} ${it.second}" }, 870f, 865f, 590f, 52f, AndroidColor.WHITE)
+        }
+        tvTicker(c, "UPDATE", 0xFFBE0A19.toInt(), TV_NAVY, AndroidColor.WHITE)
+    }
+
+    private fun drawLayoutLowerThird(c: Canvas, entry: AutoCardEntry, cutout: Bitmap?, customBg: Bitmap?, pal: JerseyPalette) {
+        tvBackdrop(c, pal, customBg, 0xFF145A37.toInt(), 0xFF041E19.toInt())
+        drawCutoutInZone(c, cutout, entry, RectF(960f, 70f, 1760f, TICKER_TOP), pal, alignBottom = true)
+        tvLive(c, 70f, 60f, TV_RED)
+        tvText(c, "MATCH CENTRE", 270f, 91f, 700f, 44f, AndroidColor.WHITE)
+        tvSlant(c, 60f, 590f, 820f, 690f, 40f, TV_YELLOW)
+        tvText(c, entry.playerName.uppercase(), 100f, 640f, 660f, 66f, 0xFF141414.toInt())
+        tvFill(c, 60f, 690f, 1860f, 960f, 0xEE080E1E.toInt())
+
+        val stats = tvStats(entry.text)
+        val runs = stats.firstOrNull { it.second == "RUNS" }
+        val balls = stats.firstOrNull { it.second == "BALLS" }
+        val score = if (runs != null && balls != null) "${runs.first} (${balls.first})" to "RUNS (BALLS)" else stats.firstOrNull()
+        val textRight = if (score == null) 1820f else 1350f
+        drawFittedBodyText(c, entry.text, RectF(100f, 710f, textRight, 940f), AndroidColor.WHITE, AndroidColor.WHITE, 50f)
+        if (score != null) {
+            tvFill(c, 1388f, 730f, 1393f, 920f, TV_YELLOW)
+            tvText(c, score.first, 1625f, 800f, 420f, 110f, TV_YELLOW, center = true)
+            tvText(c, score.second, 1625f, 900f, 420f, 36f, AndroidColor.WHITE, center = true)
+        }
+        tvTicker(c, "SCORE", TV_RED, 0xFFF5F5F5.toInt(), 0xFF141414.toInt())
     }
 
     // -------------------------------------------------------------------------
@@ -926,7 +1100,7 @@ object AutoCardRenderer {
     private fun drawCutoutInZone(
         c: Canvas,
         cutout: Bitmap?,
-        playerName: String,
+        entry: AutoCardEntry,
         zone: RectF,
         pal: JerseyPalette,
         alignBottom: Boolean,
@@ -940,7 +1114,12 @@ object AutoCardRenderer {
                 val left = zone.left + (zone.width() - dw) / 2f
                 val top = if (alignBottom) zone.bottom - dh else zone.top + (zone.height() - dh) * 0.35f
                 val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                c.drawBitmap(faded, null, RectF(left, top, left + dw, top + dh), bmpPaint)
+                val adj = entry.photoAdjust
+                val photo = RectF(left, top, left + dw, top + dh)
+                // Resize around the photo's centre, then move it.
+                photo.inset(dw * (1f - adj.scale) / 2f, dh * (1f - adj.scale) / 2f)
+                photo.offset(adj.dx, adj.dy)
+                c.drawBitmap(faded, null, photo, bmpPaint)
             } finally {
                 if (faded !== cutout) faded.recycle()
             }
@@ -961,7 +1140,7 @@ object AutoCardRenderer {
             p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             p.textAlign = Paint.Align.CENTER
             p.textSize = r * 0.72f
-            val initials = playerName.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val initials = entry.playerName.split(Regex("\\s+")).filter { it.isNotEmpty() }
                 .take(2).joinToString("") { it.first().uppercaseChar().toString() }.ifBlank { "NC" }
             c.drawText(initials, cx, cy + p.textSize * 0.34f, p)
             p.textAlign = Paint.Align.LEFT

@@ -3,6 +3,7 @@ package com.actioncut.feature.editor.ui.newsalert
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +19,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.actioncut.feature.editor.ui.pip.AiCutoutManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -46,25 +54,34 @@ internal fun AutoCardPreviewDialog(
     onApplyPhotoToAll: () -> Unit,
     onApplyDesignToAll: () -> Unit,
     onResetPhotos: () -> Unit,
+    onMovePhoto: (dx: Float, dy: Float, zoom: Float) -> Unit,
+    onApplyPositionToAll: () -> Unit,
+    onResetPosition: () -> Unit,
 ) {
     val context = LocalContext.current
 
+    val latest by rememberUpdatedState(Triple(entry, photoUri, backgroundKey))
+    val move by rememberUpdatedState(onMovePhoto)
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
+
     // Same cutout + renderer steps as the final export, so the preview matches it.
-    val preview by produceState<Bitmap?>(null, entry, photoUri, backgroundKey) {
-        value = null
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val cutout = photoUri?.let {
-                    AiCutoutManager.getOrCreateCutoutUri(
-                        context = context,
-                        imageUriStr = it,
-                        forceRefresh = false,
-                        softBottomFade = false,
-                    ) ?: it
-                }
-                val full = AutoCardRenderer.renderCardBitmap(context, entry, cutout)
-                Bitmap.createScaledBitmap(full, 960, 540, true).also { full.recycle() }
-            }.getOrNull()
+    // conflate() skips stale positions while dragging instead of queueing them.
+    LaunchedEffect(Unit) {
+        snapshotFlow { latest }.conflate().collect { (card, photo, _) ->
+            preview = withContext(Dispatchers.IO) {
+                runCatching {
+                    val cutout = photo?.let {
+                        AiCutoutManager.getOrCreateCutoutUri(
+                            context = context,
+                            imageUriStr = it,
+                            forceRefresh = false,
+                            softBottomFade = false,
+                        ) ?: it
+                    }
+                    val full = AutoCardRenderer.renderCardBitmap(context, card, cutout)
+                    Bitmap.createScaledBitmap(full, 960, 540, true).also { full.recycle() }
+                }.getOrNull()
+            }
         }
     }
 
@@ -96,7 +113,17 @@ internal fun AutoCardPreviewDialog(
                 }
 
                 Box(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .background(Color.Black)
+                        .pointerInput(Unit) {
+                            // One finger moves the photo, two fingers resize it.
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                val toCard = 1920f / size.width
+                                move(pan.x * toCard, pan.y * toCard, zoom)
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     val bmp = preview
@@ -107,6 +134,15 @@ internal fun AutoCardPreviewDialog(
                     }
                 }
 
+                Text(
+                    "Photo-வை இழுத்து நகர்த்தலாம் • 2 விரலால் பெரிது/சிறிது",
+                    color = Color(0xFF9E9E9E),
+                    fontSize = 11.sp,
+                )
+                PreviewButtonRow(
+                    "Position → Apply All" to onApplyPositionToAll,
+                    "Reset Position" to onResetPosition,
+                )
                 PreviewButtonRow(
                     "Photo மாற்று" to onPickPhoto,
                     "Photo → Apply All" to onApplyPhotoToAll,

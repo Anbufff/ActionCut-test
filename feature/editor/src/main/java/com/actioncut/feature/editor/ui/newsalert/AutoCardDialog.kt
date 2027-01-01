@@ -128,6 +128,7 @@ fun AutoCardDialog(
         AutoCardRenderer.parseKeyPoints(rawText, knownPlayerNames)
     }
 
+    val customAdjustMap = remember { mutableStateMapOf<Int, PhotoAdjust>() }
     var previewIndex by remember { mutableIntStateOf(-1) }
 
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -456,7 +457,10 @@ fun AutoCardDialog(
                 if (previewIndex in parsedEntries.indices) {
                     val idx = previewIndex
                     val base = parsedEntries[idx]
-                    val entry = base.copy(layoutIdx = customLayoutMap[idx] ?: base.layoutIdx)
+                    val entry = base.copy(
+                        layoutIdx = customLayoutMap[idx] ?: base.layoutIdx,
+                        photoAdjust = customAdjustMap[idx] ?: base.photoAdjust,
+                    )
                     val photoUri = customPhotoMap[idx]
                         ?: remember(base.playerName) { resolvePhotoUri(base.playerName) }
 
@@ -486,6 +490,20 @@ fun AutoCardDialog(
                             Toast.makeText(context, "Design applied to all cards", Toast.LENGTH_SHORT).show()
                         },
                         onResetPhotos = { customPhotoMap.clear() },
+                        onMovePhoto = { dx, dy, zoom ->
+                            val old = customAdjustMap[idx] ?: PhotoAdjust()
+                            customAdjustMap[idx] = PhotoAdjust(
+                                dx = (old.dx + dx).coerceIn(-1600f, 1600f),
+                                dy = (old.dy + dy).coerceIn(-900f, 900f),
+                                scale = (old.scale * zoom).coerceIn(0.4f, 2.5f),
+                            )
+                        },
+                        onApplyPositionToAll = {
+                            val current = customAdjustMap[idx] ?: PhotoAdjust()
+                            parsedEntries.indices.forEach { customAdjustMap[it] = current }
+                            Toast.makeText(context, "Position applied to all cards", Toast.LENGTH_SHORT).show()
+                        },
+                        onResetPosition = { customAdjustMap.clear() },
                     )
                 }
 
@@ -494,6 +512,7 @@ fun AutoCardDialog(
                         e.copy(
                             customPhotoUri = customPhotoMap[idx],
                             layoutIdx = customLayoutMap[idx] ?: e.layoutIdx,
+                            photoAdjust = customAdjustMap[idx] ?: e.photoAdjust,
                         )
                     }
                 }
