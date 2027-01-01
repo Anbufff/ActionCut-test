@@ -1,5 +1,7 @@
 package com.actioncut.feature.editor.ui.newsalert
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Intent
@@ -134,6 +136,8 @@ fun AutoCardDialog(
     val scope = rememberCoroutineScope()
     var photoVersion by remember { mutableIntStateOf(0) }
     var fetchingPhotos by remember { mutableStateOf(false) }
+    var linkForName by remember { mutableStateOf<String?>(null) }
+    var linkText by remember { mutableStateOf("") }
     var previewIndex by remember { mutableIntStateOf(-1) }
 
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -487,6 +491,19 @@ fun AutoCardDialog(
                                         color = Color(0xFFFF6B6B),
                                         fontSize = 11.sp,
                                     )
+                                    if (entry.playerName != "CRICKET FLASH") {
+                                        Text(
+                                            text = "🔗 Cricbuzz profile link சேர்க்க",
+                                            color = Color(0xFF00E5FF),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier
+                                                .clickable {
+                                                    linkText = ""
+                                                    linkForName = entry.playerName
+                                                }
+                                                .padding(vertical = 4.dp),
+                                        )
+                                    }
                                 }
 
                                 Text(
@@ -505,6 +522,42 @@ fun AutoCardDialog(
                             }
                         }
                     }
+                }
+
+                linkForName?.let { name ->
+                    AlertDialog(
+                        onDismissRequest = { linkForName = null },
+                        title = { Text(name) },
+                        text = {
+                            OutlinedTextField(
+                                value = linkText,
+                                onValueChange = { linkText = it },
+                                label = { Text("Cricbuzz profile link") },
+                                singleLine = true,
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = linkText.isNotBlank() && !fetchingPhotos,
+                                onClick = {
+                                    val link = linkText
+                                    linkForName = null
+                                    fetchingPhotos = true
+                                    scope.launch {
+                                        val message = runCatching {
+                                            CricbuzzPhotoFetcher.fetchFromLink(context, name, link)
+                                        }.getOrElse { "Download ஆகவில்லை: ${it.message}" }
+                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                        photoVersion++
+                                        fetchingPhotos = false
+                                    }
+                                },
+                            ) { Text("Photo எடு") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { linkForName = null }) { Text("Cancel") }
+                        },
+                    )
                 }
 
                 if (previewIndex in parsedEntries.indices) {
