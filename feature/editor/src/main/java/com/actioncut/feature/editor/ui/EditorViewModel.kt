@@ -1395,6 +1395,24 @@ class EditorViewModel @Inject constructor(
         mutate(structural = false) { timeline ->
             TimelineEditor.updateClip(timeline, clipId) { c ->
                 val newTransform = c.transform.copy(offsetX = offsetX, offsetY = offsetY)
+                // Arrows record a keyframe at the playhead every time they are dragged.
+                if (c.pipAnimation.isBounce) {
+                    val time = (_uiState.value.playheadMs - c.timelineStartMs)
+                        .coerceIn(0L, c.timelineDurationMs)
+                    val keyframe = Keyframe(
+                        timeMs = time,
+                        offsetX = offsetX,
+                        offsetY = offsetY,
+                        scale = c.transform.scale,
+                        rotationDegrees = c.transform.rotationDegrees,
+                        opacity = c.opacity,
+                    )
+                    val others = c.keyframes.filter { abs(it.timeMs - time) > 150L }
+                    return@updateClip c.copy(
+                        transform = newTransform,
+                        keyframes = (others + keyframe).sortedBy { it.timeMs },
+                    )
+                }
                 val updatedKfs = if (c.keyframes.size <= 1) {
                     c.keyframes.map { it.copy(offsetX = offsetX, offsetY = offsetY) }
                 } else {
