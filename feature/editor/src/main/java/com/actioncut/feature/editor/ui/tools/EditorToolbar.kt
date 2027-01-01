@@ -1,5 +1,6 @@
 package com.actioncut.feature.editor.ui.tools
 
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
@@ -55,6 +56,7 @@ val MainTools: List<EditorTool> = listOf(
     EditorTool.AUTO_CARD,
     EditorTool.VOICEOVER,
     EditorTool.PIP,
+    EditorTool.ARROW,
     EditorTool.MUTE,
     EditorTool.CROP,
     EditorTool.TEXT,
@@ -99,6 +101,7 @@ fun EditorTool.icon(): ImageVector = when (this) {
     EditorTool.MUSIC -> Icons.Filled.MusicNote
     EditorTool.VOICEOVER -> Icons.Filled.Mic
     EditorTool.PIP -> Icons.Filled.PictureInPictureAlt
+    EditorTool.ARROW -> Icons.Filled.ArrowDownward
     EditorTool.CRIC -> Icons.Filled.SportsCricket
     EditorTool.CRIC_CDN -> Icons.Filled.SportsScore
     EditorTool.CARD_ADD -> Icons.Filled.PersonAdd
