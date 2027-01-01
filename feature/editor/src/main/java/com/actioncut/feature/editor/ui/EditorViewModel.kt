@@ -986,10 +986,10 @@ class EditorViewModel @Inject constructor(
     /** Adds a bouncing arrow; with an arrow already selected, turns it to the next direction. */
     fun addOrTurnArrow() {
         val directions = listOf(
-            PipAnimation.BOUNCE_DOWN,
             PipAnimation.BOUNCE_LEFT,
             PipAnimation.BOUNCE_UP,
             PipAnimation.BOUNCE_RIGHT,
+            PipAnimation.BOUNCE_DOWN,
         )
         viewModelScope.launch {
             val selected = _uiState.value.selectedClip?.takeIf { it.pipAnimation.isBounce }
@@ -1015,7 +1015,8 @@ class EditorViewModel @Inject constructor(
                 _uiState.value.playheadMs,
             ).copy(
                 type = ClipType.IMAGE,
-                transform = Transform(offsetX = 0f, offsetY = -0.3f, scale = 0.25f),
+                // Just right of a left-hand name list, pointing at it.
+                transform = Transform(offsetX = -0.15f, offsetY = -0.1f, scale = 0.2f),
                 pipAnimation = direction,
             )
             val track = _uiState.value.timeline.tracks.firstOrNull { it.type == TrackType.OVERLAY }
