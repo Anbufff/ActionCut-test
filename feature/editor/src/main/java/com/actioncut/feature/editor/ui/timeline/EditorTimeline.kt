@@ -797,6 +797,7 @@ private fun clipIcon(clip: Clip) = when {
 }
 
 private fun clipLabel(clip: Clip, trackType: TrackType): String = when {
+    clip.pipAnimation.isBounce -> "Arrow"
     clip.mediaUri?.contains("news_banner") == true -> "NEWS ALERT"
     clip.type == ClipType.TEXT -> clip.text?.text ?: "Text"
     clip.type == ClipType.AUDIO -> "Audio"
