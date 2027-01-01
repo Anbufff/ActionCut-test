@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import com.actioncut.core.model.Clip
+import com.actioncut.core.model.Keyframes
 import com.actioncut.core.model.PipAnimations
 import kotlin.math.roundToInt
 
@@ -42,17 +43,18 @@ internal fun ArrowLayer(
                 val bitmap = remember(clip.mediaUri) {
                     clip.mediaUri?.let { BitmapFactory.decodeFile(Uri.parse(it).path) }?.asImageBitmap()
                 } ?: ImageBitmap(1, 1)
-                val current by rememberUpdatedState(clip)
+                val shown = Keyframes.propsAt(clip, playheadMs - clip.timelineStartMs).transform
+                val current by rememberUpdatedState(clip.copy(transform = shown))
                 val select by rememberUpdatedState(onSelect)
                 val move by rememberUpdatedState(onMove)
                 val resize by rememberUpdatedState(onScale)
 
-                val side = minOf(w, h) * clip.transform.scale
+                val side = minOf(w, h) * shown.scale
                 val pull = PipAnimations.bounce(playheadMs - clip.timelineStartMs) *
                     PipAnimations.BOUNCE_AMOUNT * side
-                val left = w / 2f + clip.transform.offsetX / 2f * w - side / 2f -
+                val left = w / 2f + shown.offsetX / 2f * w - side / 2f -
                     clip.pipAnimation.dirX * pull
-                val top = h / 2f + clip.transform.offsetY / 2f * h - side / 2f -
+                val top = h / 2f + shown.offsetY / 2f * h - side / 2f -
                     clip.pipAnimation.dirY * pull
                 val sideDp = with(LocalDensity.current) { side.toDp() }
 
