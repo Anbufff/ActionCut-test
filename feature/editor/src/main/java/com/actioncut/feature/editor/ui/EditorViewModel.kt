@@ -42,6 +42,7 @@ import com.actioncut.core.model.TransitionCategory
 import com.actioncut.core.model.TransitionType
 import com.actioncut.core.model.VisualEffect
 import com.actioncut.core.model.VisualEffectType
+import com.actioncut.feature.editor.ui.newsalert.PlayerNames
 import com.actioncut.feature.editor.ui.newsalert.AiFlashNewsEngine
 import com.actioncut.feature.editor.ui.newsalert.AutoCardEntry
 import com.actioncut.feature.editor.ui.newsalert.AutoCardRenderer
@@ -932,40 +933,22 @@ class EditorViewModel @Inject constructor(
         libraryPlayers: List<Player>,
         cdnIndex: Map<String, File>,
     ): File? {
-        val normTarget = playerName.lowercase().replace(Regex("[^a-z]"), "")
-        val tokens = playerName.lowercase().split(Regex("[^a-z]+")).filter { it.length >= 3 }
-        val firstLast = if (tokens.size >= 2) "${tokens.first()}${tokens.last()}" else normTarget
+        // Whole-name matches only, so one player never gets another player's photo.
+        val words = playerName.trim().split(Regex("\\s+"))
+        val wanted = setOf(
+            PlayerNames.key(playerName),
+            PlayerNames.key("${words.first()} ${words.last()}"),
+        ).filter { it.length >= 3 }
+        if (wanted.isEmpty()) return null
 
-        if (normTarget.length >= 3) {
-            val libDir = File(context.filesDir, "players")
-            val exactLib = libraryPlayers.firstOrNull { p ->
-                val pn = p.name.lowercase().replace(Regex("[^a-z]"), "")
-                pn.length >= 3 && (pn == normTarget || pn == firstLast || normTarget.contains(pn) || pn.contains(normTarget))
-            } ?: libraryPlayers.firstOrNull { p ->
-                val pTokens = p.name.lowercase().split(Regex("[^a-z]+")).filter { it.length >= 4 }
-                tokens.any { t -> t.length >= 4 && pTokens.contains(t) }
-            }
-            if (exactLib != null) {
-                val f = File(libDir, exactLib.photoFile)
-                if (f.exists() && f.length() > 0L) return f
-            }
-        }
+        val libDir = File(context.filesDir, "players")
+        libraryPlayers.asSequence()
+            .filter { PlayerNames.key(it.name) in wanted }
+            .map { File(libDir, it.photoFile) }
+            .firstOrNull { it.exists() && it.length() > 0L }
+            ?.let { return it }
 
-        cdnIndex[normTarget]?.let { return it }
-        cdnIndex[firstLast]?.let { return it }
-        cdnIndex.entries.firstOrNull { (k, _) ->
-            k.length >= 4 && (normTarget.contains(k) || k.contains(normTarget) || firstLast.contains(k) || k.contains(firstLast))
-        }?.value?.let { return it }
-
-        val lastToken = tokens.lastOrNull()?.takeIf { it.length >= 5 }
-        if (lastToken != null) {
-            cdnIndex.entries.firstOrNull { (k, _) -> k.contains(lastToken) }?.value?.let { return it }
-        }
-        for (tok in tokens.filter { it.length >= 5 }) {
-            cdnIndex.entries.firstOrNull { (k, _) -> k.contains(tok) }?.value?.let { return it }
-        }
-
-        return CdnScorecardClient.findCachedPhotoFileByName(context, playerName)
+        return cdnIndex.entries.firstOrNull { PlayerNames.key(it.key) in wanted }?.value
     }
 
     fun addPipAtPlayhead(uri: String) {
