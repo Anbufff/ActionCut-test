@@ -1017,6 +1017,9 @@ class EditorViewModel @Inject constructor(
                 type = ClipType.IMAGE,
                 // Just right of a left-hand name list, pointing at it.
                 transform = Transform(offsetX = -0.15f, offsetY = -0.1f, scale = 0.2f),
+                // fromMedia adds photo zoom keyframes (scale 1.0); an arrow must keep its own size.
+                keyframes = emptyList(),
+                effects = emptyList(),
                 pipAnimation = direction,
             )
             val track = _uiState.value.timeline.tracks.firstOrNull { it.type == TrackType.OVERLAY }
