@@ -436,6 +436,18 @@ fun AutoCardDialog(
                                     }
                                 }
 
+                                if (!hasPhoto) {
+                                    Text(
+                                        text = if (entry.playerName == "CRICKET FLASH") {
+                                            "⚠ பெயர் கண்டுபிடிக்கவில்லை • Photo இல்லை"
+                                        } else {
+                                            "⚠ Photo இல்லை"
+                                        },
+                                        color = Color(0xFFFF6B6B),
+                                        fontSize = 11.sp,
+                                    )
+                                }
+
                                 Text(
                                     text = entry.text,
                                     color = Color(0xFFDCDCE2),

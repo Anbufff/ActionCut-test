@@ -155,75 +155,6 @@ object AutoCardRenderer {
         JerseyPalette(0xFF140718.toInt(), 0xFF47124A.toInt(), 0xFFFF3D7F.toInt(), 0xFFFF9100.toInt(), 0xFFFFE600.toInt()),
     )
 
-    private val PLAYER_ALIAS_MAP = listOf(
-        "ஷ்ரேயாஸ் அய்யர்" to "Shreyas Iyer",
-        "ஷ்ரேயாஸ் ஐயர்" to "Shreyas Iyer",
-        "ஸ்ரேயாஸ் அய்யர்" to "Shreyas Iyer",
-        "ஸ்ரேயாஸ் ஐயர்" to "Shreyas Iyer",
-        "ஷ்ரேயாஸ்" to "Shreyas Iyer",
-        "ஸ்ரேயாஸ்" to "Shreyas Iyer",
-        "இஷான் கிஷன்" to "Ishan Kishan",
-        "இஷான் கிஷான்" to "Ishan Kishan",
-        "இஷான்" to "Ishan Kishan",
-        "விராட் கோலி" to "Virat Kohli",
-        "விராட் கோஹ்லி" to "Virat Kohli",
-        "விராட்" to "Virat Kohli",
-        "கோலி" to "Virat Kohli",
-        "கோஹ்லி" to "Virat Kohli",
-        "ரோஹித் சர்மா" to "Rohit Sharma",
-        "ரோகித் சர்மா" to "Rohit Sharma",
-        "ரோஹித்" to "Rohit Sharma",
-        "ரோகித்" to "Rohit Sharma",
-        "ருதுராஜ் கெய்க்வாட்" to "Ruturaj Gaikwad",
-        "ருதுராஜ்" to "Ruturaj Gaikwad",
-        "கெய்க்வாட்" to "Ruturaj Gaikwad",
-        "சுப்மன் கில்" to "Shubman Gill",
-        "சுப்மன்" to "Shubman Gill",
-        "சூர்யகுமார் யாதவ்" to "Suryakumar Yadav",
-        "சூர்யகுமார்" to "Suryakumar Yadav",
-        "கேஎல் ராகுல்" to "KL Rahul",
-        "கே.எல். ராகுல்" to "KL Rahul",
-        "ராகுல்" to "KL Rahul",
-        "ஜஸ்பிரித் பும்ரா" to "Jasprit Bumrah",
-        "பும்ரா" to "Jasprit Bumrah",
-        "ஹர்திக் பாண்டியா" to "Hardik Pandya",
-        "ஹர்திக்" to "Hardik Pandya",
-        "பாண்டியா" to "Hardik Pandya",
-        "ரவீந்திர ஜடேஜா" to "Ravindra Jadeja",
-        "ஜடேஜா" to "Ravindra Jadeja",
-        "சஞ்சு சாம்சன்" to "Sanju Samson",
-        "சஞ்சு" to "Sanju Samson",
-        "சாம்சன்" to "Sanju Samson",
-        "முகமது சிராஜ்" to "Mohammed Siraj",
-        "சிராஜ்" to "Mohammed Siraj",
-        "முகமது ஷமி" to "Mohammed Shami",
-        "ஷமி" to "Mohammed Shami",
-        "ரிஷப் பண்ட்" to "Rishabh Pant",
-        "ரிஷப்" to "Rishabh Pant",
-        "பண்ட்" to "Rishabh Pant",
-        "அக்சர் படேல்" to "Axar Patel",
-        "அக்ஷர் படேல்" to "Axar Patel",
-        "குல்தீப் யாதவ்" to "Kuldeep Yadav",
-        "குல்தீப்" to "Kuldeep Yadav",
-        "அர்ஷ்தீப் சிங்" to "Arshdeep Singh",
-        "அர்ஷ்தீப்" to "Arshdeep Singh",
-        "யஷஸ்வி ஜெய்ஸ்வால்" to "Yashasvi Jaiswal",
-        "ஜெய்ஸ்வால்" to "Yashasvi Jaiswal",
-        "திலக் வர்மா" to "Tilak Varma",
-        "அபிஷேக் சர்மா" to "Abhishek Sharma",
-        "ரிங்கு சிங்" to "Rinku Singh",
-        "சிவம் துபே" to "Shivam Dube",
-        "ஹர்ஷித் ராணா" to "Harshit Rana",
-        "வருண் சக்கரவர்த்தி" to "Varun Chakaravarthy",
-        "வாஷிங்டன் சுந்தர்" to "Washington Sundar",
-        "எம்எஸ் தோனி" to "MS Dhoni",
-        "தோனி" to "MS Dhoni",
-        "கவுதம் கம்பீர்" to "Gautam Gambhir",
-        "கம்பீர்" to "Gautam Gambhir",
-        "நிதீஷ் குமார் ரெட்டி" to "Nitish Kumar Reddy",
-        "நிதீஷ் ரெட்டி" to "Nitish Kumar Reddy",
-    )
-
     private val CRICKET_ENGLISH_RULES: List<Pair<Regex, String>> = listOf(
         Regex("(?<=^|\\s)இந்திய\\s+அணி(?=$|\\s|[.,!?-])") to "Team India",
         Regex("(?<=^|\\s)இந்தியா(?=$|\\s|[.,!?-])") to "India",
@@ -345,25 +276,18 @@ object AutoCardRenderer {
 
     private fun resolveDisplayPlayerName(rawLeft: String, knownPlayers: List<String>): String {
         val cleaned = rawLeft.trim().trim('*', '-', ':', '•', ' ')
-        val lower = cleaned.lowercase()
-        for ((alias, eng) in PLAYER_ALIAS_MAP) {
-            if (lower.contains(alias.lowercase())) return eng
-        }
-        knownPlayers.firstOrNull { it.equals(cleaned, ignoreCase = true) }?.let { return it }
-        knownPlayers.firstOrNull { kp ->
-            val kpl = kp.lowercase()
-            kpl.length >= 4 && (lower.contains(kpl) || kpl.contains(lower))
-        }?.let { return it }
+        PlayerNames.findTamil(cleaned)?.let { return it }
+        // Whole name only: a shared surname is not a match.
+        knownPlayers.firstOrNull { PlayerNames.key(it) == PlayerNames.key(cleaned) }?.let { return it }
         return cleaned.ifBlank { "CRICKET FLASH" }
     }
 
     private fun detectPlayerInText(text: String, knownPlayers: List<String>): String? {
         val lower = text.lowercase()
-        knownPlayers.firstOrNull { it.length >= 4 && lower.contains(it.lowercase()) }?.let { return it }
-        for ((alias, eng) in PLAYER_ALIAS_MAP) {
-            if (lower.contains(alias.lowercase())) return eng
-        }
-        return null
+        knownPlayers.filter { it.trim().contains(' ') && lower.contains(it.lowercase()) }
+            .maxByOrNull { it.length }
+            ?.let { return it }
+        return PlayerNames.findTamil(text)
     }
 
     private fun cleanDisplayText(input: String): String {

@@ -139,6 +139,9 @@ internal fun AutoCardPreviewDialog(
                     color = Color(0xFF9E9E9E),
                     fontSize = 11.sp,
                 )
+                if (photoUri == null) {
+                    Text("⚠ Photo இல்லை", color = Color(0xFFFF6B6B), fontSize = 12.sp)
+                }
                 PreviewButtonRow(
                     "Position → Apply All" to onApplyPositionToAll,
                     "Reset Position" to onResetPosition,
