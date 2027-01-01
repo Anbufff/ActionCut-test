@@ -94,7 +94,8 @@ internal class AnimatedPipBitmapOverlay(
         val timeInPipMs = (timelineMs - clip.timelineStartMs).coerceAtLeast(0L)
         val isAnimatedNow =
             (clip.pipAnimation != PipAnimation.NONE && timeInPipMs < PipAnimations.DURATION_MS) ||
-                clip.keyframes.isNotEmpty()
+                clip.keyframes.isNotEmpty() ||
+                clip.pipAnimation.isBounce
 
         if (!isAnimatedNow) {
             staticFinalBmp?.let { if (!it.isRecycled) return it }
@@ -129,7 +130,7 @@ internal class AnimatedPipBitmapOverlay(
                 cy = targetCy
                 animScale = 0.05f + 0.95f * eased
             }
-            PipAnimation.NONE -> {
+            else -> {
                 cx = targetCx
                 cy = targetCy
                 animScale = 1f
@@ -151,10 +152,16 @@ internal class AnimatedPipBitmapOverlay(
             b
         }
 
+        val pull = if (clip.pipAnimation.isBounce) {
+            PipAnimations.bounce(timeInPipMs) * PipAnimations.BOUNCE_AMOUNT * drawW
+        } else {
+            0f
+        }
+
         outBmp.eraseColor(Color.TRANSPARENT)
         val canvas = Canvas(outBmp)
         canvas.save()
-        canvas.translate(cx, cy)
+        canvas.translate(cx - clip.pipAnimation.dirX * pull, cy - clip.pipAnimation.dirY * pull)
         if (t.rotationDegrees != 0f) {
             canvas.rotate(t.rotationDegrees)
         }

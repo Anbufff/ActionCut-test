@@ -782,7 +782,7 @@ class Media3VideoExporter @Inject constructor(
                             by = -targetOffY
                             animScale = 0.05f + 0.95f * eased
                         }
-                        PipAnimation.NONE -> {
+                        else -> {
                             ox = 0f
                             oy = 0f
                             bx = targetOffX
