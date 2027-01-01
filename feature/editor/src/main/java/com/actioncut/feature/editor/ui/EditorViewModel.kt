@@ -42,6 +42,7 @@ import com.actioncut.core.model.TransitionCategory
 import com.actioncut.core.model.TransitionType
 import com.actioncut.core.model.VisualEffect
 import com.actioncut.core.model.VisualEffectType
+import com.actioncut.feature.editor.ui.arrow.ArrowImage
 import com.actioncut.feature.editor.ui.newsalert.PlayerNames
 import com.actioncut.feature.editor.ui.newsalert.AiFlashNewsEngine
 import com.actioncut.feature.editor.ui.newsalert.AutoCardEntry
@@ -294,7 +295,7 @@ class EditorViewModel @Inject constructor(
             EditorTool.ROTATE -> { rotateSelected(); clearTool() }
             EditorTool.MUTE -> { toggleMuteSelected(); clearTool() }
             EditorTool.EXTRACT_AUDIO -> { detachAudioFromSelected(); clearTool() }
-            EditorTool.AUDIO, EditorTool.PIP, EditorTool.CRIC, EditorTool.CRIC_CDN, EditorTool.CARD_ADD, EditorTool.PLAYER, EditorTool.NEWS_ALERT, EditorTool.AUTO_CARD -> clearTool()
+            EditorTool.AUDIO, EditorTool.PIP, EditorTool.ARROW, EditorTool.CRIC, EditorTool.CRIC_CDN, EditorTool.CARD_ADD, EditorTool.PLAYER, EditorTool.NEWS_ALERT, EditorTool.AUTO_CARD -> clearTool()
             else -> _uiState.update { it.copy(activeTool = tool) }
         }
     }
@@ -979,6 +980,54 @@ class EditorViewModel @Inject constructor(
             }
             _uiState.update { it.copy(selectedClipId = clip.id) }
             previewPipEntrance(clip)
+        }
+    }
+
+    /** Adds a bouncing arrow; with an arrow already selected, turns it to the next direction. */
+    fun addOrTurnArrow() {
+        val directions = listOf(
+            PipAnimation.BOUNCE_DOWN,
+            PipAnimation.BOUNCE_LEFT,
+            PipAnimation.BOUNCE_UP,
+            PipAnimation.BOUNCE_RIGHT,
+        )
+        viewModelScope.launch {
+            val selected = _uiState.value.selectedClip?.takeIf { it.pipAnimation.isBounce }
+            val direction = if (selected == null) {
+                directions.first()
+            } else {
+                directions[(directions.indexOf(selected.pipAnimation) + 1) % directions.size]
+            }
+            val uri = withContext(Dispatchers.IO) { ArrowImage.uri(context, direction) }
+
+            if (selected != null) {
+                mutate(structural = false) { timeline ->
+                    TimelineEditor.updateClip(timeline, selected.id) {
+                        it.copy(mediaUri = uri, pipAnimation = direction)
+                    }
+                }
+                return@launch
+            }
+
+            val media = resolveAnyMedia(uri) ?: return@launch
+            val clip = ClipFactory.fromMedia(
+                media.copy(type = MediaType.IMAGE),
+                _uiState.value.playheadMs,
+            ).copy(
+                type = ClipType.IMAGE,
+                transform = Transform(offsetX = 0f, offsetY = -0.3f, scale = 0.25f),
+                pipAnimation = direction,
+            )
+            val track = _uiState.value.timeline.tracks.firstOrNull { it.type == TrackType.OVERLAY }
+            mutate(structural = true) { timeline ->
+                if (track != null) {
+                    TimelineEditor.addClip(timeline, track.id, clip)
+                } else {
+                    val (withTrack, trackId) = TimelineEditor.addTrack(timeline, TrackType.OVERLAY)
+                    TimelineEditor.addClip(withTrack, trackId, clip)
+                }
+            }
+            _uiState.update { it.copy(selectedClipId = clip.id) }
         }
     }
 

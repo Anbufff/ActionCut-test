@@ -396,6 +396,7 @@ fun EditorScreen(
                                 when (tool) {
                                     EditorTool.AUDIO -> audioPicker.launch(arrayOf("audio/*"))
                                     EditorTool.PIP -> pipMediaPicker.launch(arrayOf("image/*", "video/*"))
+                                    EditorTool.ARROW -> viewModel.addOrTurnArrow()
                                     EditorTool.CRIC -> cricPicker.launch(arrayOf("image/*"))
                                     EditorTool.CRIC_CDN -> showCricCdn = true
                                     EditorTool.CARD_ADD -> showRegister = true
