@@ -543,7 +543,7 @@ fun PreviewPlayer(
                     overlays.filter { it.mediaUri?.contains("news_banner") == true }
                 }
                 val foregroundOverlays = remember(overlays) {
-                    overlays.filter { it.mediaUri?.contains("news_banner") != true }
+                    overlays.filter { it.mediaUri?.contains("news_banner") != true && !it.pipAnimation.isBounce }
                 }
 
                 if (!isScorecardActiveNow) {
@@ -557,6 +557,9 @@ fun PreviewPlayer(
                     )
                 }
 
+                // Bouncing arrows have their own layer so they can sit over a PiP photo.
+                val arrowClips = overlays.filter { it.pipAnimation.isBounce }
+
                 // 2. Player Cutout / PiP Layer sits ON TOP of the Stadium Background (AI cutouts hidden on Scorecard)
                 if (pipPlayer != null) {
                     val allowedPipClips = if (isScorecardActiveNow) {
@@ -566,7 +569,7 @@ fun PreviewPlayer(
                     }
                     PipLayer(
                         pipPlayer = pipPlayer,
-                        pipClips = allowedPipClips,
+                        pipClips = allowedPipClips.filterNot { it.pipAnimation.isBounce },
                         playheadMs = playheadMs,
                         selectedClipId = selectedClipId,
                         onSelect = onSelectOverlay,
@@ -578,6 +581,15 @@ fun PreviewPlayer(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+
+                ArrowLayer(
+                    arrows = (arrowClips + pipClips.filter { it.pipAnimation.isBounce }).distinctBy { it.id },
+                    playheadMs = playheadMs,
+                    onSelect = onSelectOverlay,
+                    onMove = onMoveOverlay,
+                    onScale = onScaleOverlay,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
                 // 3. Text & Sticker Overlays sit above PiP
                 OverlayLayer(
@@ -807,7 +819,7 @@ private fun PipLayer(
                 animShiftY = 0f
                 animScale = 0.05f + 0.95f * eased
             }
-            PipAnimation.NONE -> {
+            else -> {
                 animShiftX = 0f
                 animShiftY = 0f
                 animScale = 1f
@@ -1240,7 +1252,7 @@ private fun PipLayer(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        items(PipAnimation.entries) { anim ->
+                        items(PipAnimation.entries.filterNot { it.isBounce }) { anim ->
                             SelectableChip(
                                 label = anim.label,
                                 selected = active.pipAnimation == anim,
