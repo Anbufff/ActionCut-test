@@ -30,6 +30,10 @@ object Keyframes {
         val kfs = clip.keyframes
         if (kfs.isEmpty()) return AnimatedProps(clip.transform, clip.opacity)
         val sorted = kfs.sortedBy { it.timeMs }
+        // Arrows never slide: they stay on a spot until the next keyframe, then jump.
+        if (clip.pipAnimation.isBounce) {
+            return (sorted.lastOrNull { it.timeMs <= timeInClipMs } ?: sorted.first()).toProps()
+        }
         if (timeInClipMs <= sorted.first().timeMs) return sorted.first().toProps()
         if (timeInClipMs >= sorted.last().timeMs) return sorted.last().toProps()
         for (i in 0 until sorted.size - 1) {
