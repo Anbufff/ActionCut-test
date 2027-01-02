@@ -573,6 +573,7 @@ fun AutoCardDialog(
                     AutoCardPreviewDialog(
                         entry = entry,
                         photoUri = photoUri,
+                        isUploaded = customPhotoMap[idx] != null,
                         position = idx,
                         total = parsedEntries.size,
                         backgroundKey = "$useCustomBg-$customBgVersion",
@@ -586,9 +587,17 @@ fun AutoCardDialog(
                             customLayoutMap[idx] = (entry.layoutIdx + 1) % AutoCardRenderer.LAYOUT_COUNT
                         },
                         onApplyPhotoToAll = {
-                            if (photoUri != null) {
-                                parsedEntries.indices.forEach { customPhotoMap[it] = photoUri }
-                                Toast.makeText(context, "Photo applied to all cards", Toast.LENGTH_SHORT).show()
+                            val uploaded = customPhotoMap[idx]
+                            if (uploaded == null) {
+                                Toast.makeText(context, "நீங்கள் upload செய்த photo-வை மட்டுமே Apply All செய்யலாம்", Toast.LENGTH_SHORT).show()
+                            } else {
+                                // Only cards that have no photo at all; automatic photos are kept.
+                                val empty = parsedEntries.indices.filter {
+                                    customPhotoMap[it] == null &&
+                                        resolvePhotoUri(parsedEntries[it].playerName) == null
+                                }
+                                empty.forEach { customPhotoMap[it] = uploaded }
+                                Toast.makeText(context, "Photo இல்லாத ${empty.size} cards-ல் சேர்க்கப்பட்டது", Toast.LENGTH_SHORT).show()
                             }
                         },
                         onApplyDesignToAll = {

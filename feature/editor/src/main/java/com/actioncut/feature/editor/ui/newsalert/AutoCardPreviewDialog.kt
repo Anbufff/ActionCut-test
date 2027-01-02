@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.actioncut.feature.editor.ui.pip.AiCutoutManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
@@ -44,6 +43,7 @@ import kotlinx.coroutines.withContext
 internal fun AutoCardPreviewDialog(
     entry: AutoCardEntry,
     photoUri: String?,
+    isUploaded: Boolean,
     position: Int,
     total: Int,
     backgroundKey: String,
@@ -60,24 +60,22 @@ internal fun AutoCardPreviewDialog(
 ) {
     val context = LocalContext.current
 
-    val latest by rememberUpdatedState(Triple(entry, photoUri, backgroundKey))
+    val latest by rememberUpdatedState(Triple(entry, photoUri to isUploaded, backgroundKey))
     val move by rememberUpdatedState(onMovePhoto)
     var preview by remember { mutableStateOf<Bitmap?>(null) }
 
     // Same cutout + renderer steps as the final export, so the preview matches it.
     // conflate() skips stale positions while dragging instead of queueing them.
     LaunchedEffect(Unit) {
-        snapshotFlow { latest }.conflate().collect { (card, photo, _) ->
+        snapshotFlow { latest }.conflate().collect { (card, source, _) ->
+            val (photo, uploaded) = source
             preview = withContext(Dispatchers.IO) {
                 runCatching {
-                    val cutout = photo?.let {
-                        AiCutoutManager.getOrCreateCutoutUri(
-                            context = context,
-                            imageUriStr = it,
-                            forceRefresh = false,
-                            softBottomFade = false,
-                        ) ?: it
-                    }
+                    val cutout = CardPhoto.resolve(
+                        context = context,
+                        uploadedUri = photo.takeIf { uploaded },
+                        autoUri = photo.takeIf { !uploaded },
+                    )
                     val full = AutoCardRenderer.renderCardBitmap(context, card, cutout)
                     Bitmap.createScaledBitmap(full, 960, 540, true).also { full.recycle() }
                 }.getOrNull()
