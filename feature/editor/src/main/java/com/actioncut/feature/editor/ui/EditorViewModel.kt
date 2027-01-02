@@ -43,6 +43,7 @@ import com.actioncut.core.model.TransitionType
 import com.actioncut.core.model.VisualEffect
 import com.actioncut.core.model.VisualEffectType
 import com.actioncut.feature.editor.ui.arrow.ArrowImage
+import com.actioncut.feature.editor.ui.newsalert.CardPhoto
 import com.actioncut.feature.editor.ui.newsalert.PlayerNames
 import com.actioncut.feature.editor.ui.newsalert.AiFlashNewsEngine
 import com.actioncut.feature.editor.ui.newsalert.AutoCardEntry
@@ -536,22 +537,13 @@ class EditorViewModel @Inject constructor(
             val cardUri = withContext(Dispatchers.IO) {
                 val libraryPlayers = PlayerLibrary(context).all()
                 val cdnIndex = loadCdnPhotoIndex()
-                val rawPhotoUri = entry.customPhotoUri ?: resolvePlayerPhotoFile(
+                val autoUri = resolvePlayerPhotoFile(
                     entry.playerName,
                     libraryPlayers,
                     cdnIndex,
                 )?.let { Uri.fromFile(it).toString() }
 
-                val cutoutUri = if (!rawPhotoUri.isNullOrBlank()) {
-                    AiCutoutManager.getOrCreateCutoutUri(
-                        context = context,
-                        imageUriStr = rawPhotoUri,
-                        forceRefresh = false,
-                        softBottomFade = false,
-                    ) ?: rawPhotoUri
-                } else {
-                    null
-                }
+                val cutoutUri = CardPhoto.resolve(context, entry.customPhotoUri, autoUri)
                 AutoCardRenderer.renderCardToFile(context, entry, cutoutUri)
             }
 
@@ -662,22 +654,13 @@ class EditorViewModel @Inject constructor(
 
             val newClips = withContext(Dispatchers.IO) {
                 entries.mapIndexed { idx, entry ->
-                    val rawPhotoUri = entry.customPhotoUri ?: resolvePlayerPhotoFile(
+                    val autoUri = resolvePlayerPhotoFile(
                         entry.playerName,
                         libraryPlayers,
                         cdnIndex,
                     )?.let { Uri.fromFile(it).toString() }
 
-                    val cutoutUri = if (!rawPhotoUri.isNullOrBlank()) {
-                        AiCutoutManager.getOrCreateCutoutUri(
-                            context = context,
-                            imageUriStr = rawPhotoUri,
-                            forceRefresh = false,
-                            softBottomFade = false,
-                        ) ?: rawPhotoUri
-                    } else {
-                        null
-                    }
+                    val cutoutUri = CardPhoto.resolve(context, entry.customPhotoUri, autoUri)
 
                     val cardUri = AutoCardRenderer.renderCardToFile(context, entry, cutoutUri)
                     val clip = Clip(
