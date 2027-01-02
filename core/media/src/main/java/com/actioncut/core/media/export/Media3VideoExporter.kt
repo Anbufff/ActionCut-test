@@ -309,6 +309,9 @@ class Media3VideoExporter @Inject constructor(
                     .setVideoMimeType(settings.format.mimeType)
                     .setEncoderFactory(encoderFactory)
                     .experimentalSetMaxFramesInEncoder(8)
+                    // Default is 10 s. Phones slow the encoder down while the app is in the
+                    // background, so allow a long pause before giving up.
+                    .setMaxDelayBetweenMuxerSamplesMs(5 * 60_000L)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, result: ExportResult) {
                             trySend(ExportState.Completed(outputFilePath))
